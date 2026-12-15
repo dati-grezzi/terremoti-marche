@@ -1,7 +1,8 @@
 """Scarica i dati pubblici e crea src/dati.js. Uso: python strumenti/prepara_dati.py
-Serve Pillow e numpy (solo per il rilievo)."""
+Servono Pillow e numpy (rilievo) e openpyxl (intensità)."""
 import base64, csv, datetime, io, json, math, pathlib, re, urllib.parse, urllib.request, zipfile
 import numpy as np
+import openpyxl
 from PIL import Image
 
 RADICE = pathlib.Path(__file__).resolve().parent.parent
@@ -38,6 +39,57 @@ def terremoti():
         # [data, lat, lon, profondità, magnitudo, tipo magnitudo, luogo]
         out.append([r[1][:16], round(float(r[2]), 3), round(float(r[3]), 3), prof, float(r[10]), r[9], r[12]])
     return sorted(out)
+
+def istante(*v):
+    return datetime.datetime(*(int(x) for x in v))
+
+def intensita_eventi(eventi):
+    """Aggiunge in fondo a ogni evento l'intensità massima del CPTI15 (o None), abbinando tempo e luogo."""
+    u = ("https://emidius.mi.ingv.it/services/italy/wfs/?service=WFS&version=1.1.0&request=GetFeature"
+         "&typeName=italy:CPTI15_v4&outputFormat=application/json")
+    cat = []
+    for f in json.loads(scarica(u))["features"]:
+        p = f["properties"]
+        if p["Year"] >= 1985 and p["Imax"] and re.match(r"\d", str(p["Imax"])) and p["Mi"] is not None and p["LatDef"] is not None:
+            cat.append((istante(p["Year"], p["Mo"], p["Da"], p["Ho"], p["Mi"]), p["LatDef"], p["LonDef"], p["Imax"]))
+    for e in eventi:
+        t = datetime.datetime.fromisoformat(e[0])
+        v = [c for c in cat if abs((c[0] - t).total_seconds()) <= 60 and abs(c[1] - e[1]) < .25 and abs(c[2] - e[2]) < .3]
+        e.append(v[0][3] if v else None)
+    return eventi
+
+def intensita_comuni(com):
+    """Intensità massima osservata in ogni comune (DBMI15), con gli eventi che l'hanno prodotta."""
+    b = scarica("https://emidius.mi.ingv.it/CPTI15-DBMI15/data/DBMI15_v4.0.xlsx")
+    righe = openpyxl.load_workbook(io.BytesIO(b), read_only=True)["DBMI15 v4"].iter_rows(values_only=True)
+    i = {k: n for n, k in enumerate(next(righe))}
+    dove, out = {}, {c["c"]: [] for c in com}
+    for r in righe:
+        val, lat, lon = r[i["MDPint"]], r[i["MDPlat"]], r[i["MDPlon"]]
+        if not str(r[i["MDPistat2015"]] or "").startswith("11") or lat is None or not re.match(r"\d", str(val or "")):
+            continue
+        if (lat, lon) not in dove:
+            dove[lat, lon] = next((c["c"] for c in com if dentro(lon, lat, c["g"])), None)
+        if dove[lat, lon]:
+            out[dove[lat, lon]].append((float(r[i["MDPintNum"]]), str(val), r[i["Year"]], r[i["Ax"]]))
+    for c in com:
+        v = sorted(out[c["c"]], key=lambda x: (-x[0], -x[2]))
+        c["mcs"] = [v[0][0], v[0][1], v[0][2], v[0][3]] if v else None
+
+def stazioni():
+    base = ("https://webservices.ingv.it/fdsnws/station/1/query?format=text&" + urllib.parse.urlencode(dict(
+        minlat=S, maxlat=N, minlon=W, maxlon=E, endafter=OGGI)))
+    tipi = {}
+    for r in scarica(base + "&level=channel&channel=HH?,EH?,HN?,HL?,SH?,BH?").decode().splitlines()[1:]:
+        r = r.split("|")
+        tipi.setdefault((r[0], r[1]), set()).add("a" if r[3][1] in "NL" else "s")
+    out = {}
+    for r in scarica(base + "&level=station").decode().splitlines()[1:]:
+        r = r.split("|")
+        # [rete, sigla, lat, lon, quota, nome, strumenti: s = sismometro, a = accelerometro]
+        if (r[0], r[1]) in tipi:
+            out[r[0], r[1]] = [r[0], r[1], round(float(r[2]), 4), round(float(r[3]), 4), round(float(r[4])), r[5], "".join(sorted(tipi[r[0], r[1]], reverse=True))]
+    return sorted(out.values())
 
 def storici():
     u = ("https://emidius.mi.ingv.it/services/italy/wfs/?service=WFS&version=1.1.0&request=GetFeature"
@@ -126,7 +178,8 @@ def rilievo(z=9):
 
 if __name__ == "__main__":
     com, reg = comuni()
-    d = dict(aggiornato=OGGI, area=[[S, W], [N, E]], eventi=terremoti(), storici=storici(),
+    intensita_comuni(com)
+    d = dict(aggiornato=OGGI, area=[[S, W], [N, E]], eventi=intensita_eventi(terremoti()), stazioni=stazioni(), storici=storici(),
              piani=sorgenti("csspln331"), tracce=sorgenti("csstop331"), comuni=com, regioni=reg, rilievo=rilievo())
     mancanti = [c["n"] for c in com if not (c["pop"] and c["z"] and c["ag"])]
     assert len(com) == 225 and not mancanti, mancanti

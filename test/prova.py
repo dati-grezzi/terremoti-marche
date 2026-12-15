@@ -50,10 +50,16 @@ with sync_playwright() as p:
         pg.check("[value=forte]")
         pg.click("#verifica")
         pg.wait_for_timeout(400)
-        assert "non confermano" in pg.inner_text("#verdetto")
+        assert "In parte" in pg.inner_text("#verdetto")
+        assert sum(int(x.replace(".", "")) for x in pg.locator("#tabella2 td:nth-child(2)").all_inner_texts()) == len(ev)
+        assert pg.text_content("#nove") == "11"
         assert sum(int(x.replace(".", "")) for x in pg.locator("#tabella td:nth-child(2)").all_inner_texts()) == len(ev)
         L("document.querySelector('#grafico').scrollIntoView({block:'center'})")
         foto("2")
+        L("document.querySelector('#verdetto').scrollIntoView({block:'start'})")
+        foto("2b")
+        L("document.querySelector('#sezione').scrollIntoView({block:'center'})")
+        foto("2c")
         for c in pg.locator("#fasce input").all(): c.uncheck()
         assert n() == 0 and "Nessun" in pg.inner_text("#trovati")
         pg.wait_for_timeout(200)
@@ -66,9 +72,26 @@ with sync_playwright() as p:
         L("scrollTo(0,0);document.querySelector('aside').scrollTo(0,400)")
         foto("3")
         assert "dato mancante" in pg.inner_text("#d1")
+        pg.check("[value=mcs]")
+        pg.wait_for_timeout(400)
+        assert "nessun dato" in pg.inner_text("#legag")
+        L("scrollTo(0,0)")
+        foto("3b")
         pg.select_option("#c1", pg.input_value("#c2"))
         assert pg.is_visible("#stesso")
         assert L("document.documentElement.scrollWidth<=innerWidth"), "scorrimento orizzontale"
+
+        # logo e stazioni
+        assert pg.get_attribute(".pow a", "href") == "https://datigrezzi.it/"
+        pg.click("#t1")
+        pg.check("[value=stazioni]")
+        pg.wait_for_timeout(300)
+        assert pg.locator(".stazione").count() == L("DATI.stazioni.length") > 100
+        L("scrollTo(0,0);document.querySelector('aside').scrollTo(0,0)")
+        foto("4")
+        pg.uncheck("[value=stazioni]")
+        pg.wait_for_timeout(300)
+        assert pg.locator(".stazione").count() == 0
 
         # il terremoto di Norcia si apre al tocco
         pg.click("#t1")
@@ -80,7 +103,7 @@ with sync_playwright() as p:
         pg.mouse.click(q["x"] + q["width"] / 2, q["y"] + q["height"] / 2)
         pg.wait_for_timeout(400)
         t = pg.inner_text(".leaflet-popup-content")
-        assert "6,5" in t and "30 ottobre 2016" in t, t
+        assert "Mercalli" in t and "6,5" in t and "30 ottobre 2016" in t, t
         assert not err, err
         assert not [u for u in rete if "favicon" not in u], rete
         print(nome, "ok")

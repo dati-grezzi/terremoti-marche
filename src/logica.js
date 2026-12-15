@@ -1,4 +1,4 @@
-// Evento: [data UTC, lat, lon, profondità km, magnitudo, tipo magnitudo, luogo]
+// Evento: [data UTC, lat, lon, profondità km, magnitudo, tipo magnitudo, luogo, intensità massima]
 const Logica = (() => {
   const FASCE = [[0, 5], [5, 10], [10, 20], [20, Infinity]];
   const CLASSI_M = [[3, 3.5], [3.5, 4], [4, 4.5], [4.5, 5], [5, 10]];
@@ -21,6 +21,11 @@ const Logica = (() => {
     const v = eventi.filter(e => e[4] >= da && e[4] < a).map(e => e[3]);
     return { da, a, n: v.length, mediana: mediana(v) };
   });
+  // Per ogni fascia di profondità: quanti terremoti e quanti di magnitudo 4 o più
+  const quote = eventi => FASCE.map((_, i) => {
+    const v = eventi.filter(e => fascia(e[3]) === i), forti = v.filter(e => e[4] >= 4).length;
+    return { n: v.length, forti, quota: v.length ? forti / v.length * 100 : null };
+  });
   function tipoFaglia([a, b]) {
     const m = (a + b) / 2;
     return m >= 225 && m <= 315 ? "distensione" : m >= 45 && m <= 135 ? "compressione" : "altro";
@@ -28,5 +33,5 @@ const Logica = (() => {
   const luogo = s => s
     .replace(/^(\d+) km ([NSEW]+) /, (_, k, d) => `${k} km a ${d.replace(/W/g, "O")} di `)
     .replace(/ \[Mare\]/i, " (in mare)");
-  return { FASCE, CLASSI_M, fascia, filtra, mediana, misurati, classi, tipoFaglia, luogo };
+  return { FASCE, CLASSI_M, fascia, filtra, mediana, misurati, classi, quote, tipoFaglia, luogo };
 })();

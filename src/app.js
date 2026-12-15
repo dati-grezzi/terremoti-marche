@@ -10,11 +10,16 @@
   const COL_AG = ["#D3E6E1", "#93C2B9", "#4A938A", "#1A625C"];
   const NOMI_AG = ["meno di 0,18 g", "0,18–0,20 g", "0,20–0,22 g", "0,22 g e oltre"];
   const classeAg = a => AG.filter(s => a >= s).length;
+  const COL_M = ["#F8E3D6", "#EDB79C", "#D67F5C", "#A8452A", "#5E1D10"];
+  const NOMI_M = ["fino a 6", "6-7 e 7", "7-8 e 8", "8-9 e 9", "oltre 9"];
+  const classeM = v => [6, 7, 8, 9].filter(s => v > s).length;
+  const coloreComune = c => colora === "ag" ? COL_AG[classeAg(c.ag)] : c.mcs ? COL_M[classeM(c.mcs[0])] : "#C9C9C9";
+  let colora = "ag";
   const A0 = 1985, A1 = +DATI.aggiornato.slice(0, 4);
-  const LIV = { eventi: "Terremoti", faglie: "Faglie", storici: "Terremoti prima del 1985", comuni: "Comuni", rilievo: "Rilievo" };
+  const LIV = { eventi: "Terremoti", faglie: "Faglie", storici: "Terremoti prima del 1985", stazioni: "Stazioni sismiche", comuni: "Comuni", rilievo: "Rilievo" };
   const inizio = () => ({
     da: A0, a: A1, mag: 4, fasce: [0, 1, 2, 3],
-    liv: { eventi: true, faglie: false, storici: false, comuni: false, rilievo: true }
+    liv: { eventi: true, faglie: false, storici: false, stazioni: false, comuni: false, rilievo: true }
   });
   let st = inizio(), scheda = 1, trovati = [];
 
@@ -48,17 +53,25 @@
   const quando = d => new Date(d + "Z").toLocaleString("it-IT", {
     timeZone: "Europe/Rome", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"
   });
-  const testo = e => `<b>Magnitudo ${num(e[4])}</b><br>${Logica.luogo(e[6])}<br>${quando(e[0])}<br>Profondità: ${e[3] == null ? "non nota" : num(e[3]) + " km"}`;
-  const schedaComune = c => `<b>${c.n}</b> (${c.p})<br>Pericolosità: ${num(c.ag, 2)} g<br>Abitanti: ${num(c.pop, 0)}<br>Zona sismica ufficiale: ${c.z}`;
+  const testo = e => `<b>Magnitudo ${num(e[4])}</b><br>${Logica.luogo(e[6])}<br>${quando(e[0])}<br>Profondità: ${e[3] == null ? "non nota" : num(e[3]) + " km"}${e[7] ? `<br>Intensità massima (Mercalli): ${e[7]}` : ""}`;
+  const mcs = c => c.mcs ? `${c.mcs[1]} (${c.mcs[2]}, ${c.mcs[3]})` : "nessun dato";
+  const schedaComune = c => `<b>${c.n}</b> (${c.p})<br>Pericolosità: ${num(c.ag, 2)} g, cioè il ${num(c.ag * 100, 0)}% della gravità<br>Intensità massima osservata (Mercalli): ${mcs(c)}<br>Abitanti: ${num(c.pop, 0)}<br>Zona sismica ufficiale: ${c.z}`;
   const schedaFaglia = s => `<b>${s.nome}</b><br>${NOMI_F[Logica.tipoFaglia(s.rake)]}<br>Profondità: da ${num(s.prof[0])} a ${num(s.prof[1])} km<br>Magnitudo massima stimata: ${num(s.mag)}`;
+
+  const RETI = { IV: "Rete sismica nazionale INGV", MN: "Rete MedNet", VM: "Rete VM", FI: "Rete FI", EL: "Rete EL", "7F": "Rete temporanea 7F" };
+  const STRUM = { sa: "sismometro e accelerometro", s: "sismometro", a: "accelerometro" };
+  const triangolo = L.divIcon({ className: "stazione", iconSize: [20, 18], html: '<svg width="20" height="18"><path d="M10 1L19 17H1Z" fill="#12324A" stroke="#fff" stroke-width="1.5"/></svg>' });
+  const stazioni = L.layerGroup(DATI.stazioni.map(s => L.marker([s[2], s[3]], { icon: triangolo, title: s[5], alt: "Stazione " + s[5] })
+    .bindPopup(`<b>${s[5]}</b><br>Sigla: ${s[1]}<br>${RETI[s[0]] || "Rete " + s[0]}<br>Quota: ${num(s[4], 0)} m<br>Strumenti: ${STRUM[s[6]]}${s[0] === "IV" ? `<br><a href="https://terremoti.ingv.it/instruments/station/${s[1]}" target="_blank" rel="noopener">Scheda INGV</a>` : ""}`)));
 
   // Un solo canvas: l'ordine di aggiunta è l'ordine di disegno e di tocco
   function disegna() {
     gruppo.clearLayers();
     const metti = l => gruppo.addLayer(l);
     if (st.liv.rilievo) rilievo.addTo(mappa); else rilievo.remove();
+    if (st.liv.stazioni) stazioni.addTo(mappa); else stazioni.remove();
     if (st.liv.comuni) DATI.comuni.forEach(c => metti(L.geoJSON(c.g, {
-      style: { color: "#fff", weight: 1, fillColor: COL_AG[classeAg(c.ag)], fillOpacity: .82 }
+      style: { color: "#fff", weight: 1, fillColor: coloreComune(c), fillOpacity: .82 }
     }).bindPopup(schedaComune(c))));
     metti(L.geoJSON(marche.g, { interactive: false, style: { color: "#4A2A18", weight: 2.5, fill: false } }));
     if (st.liv.comuni) [...DATI.comuni].sort((x, y) => y.pop - x.pop).forEach(c => metti(L.circleMarker(c.cen, {
@@ -75,7 +88,7 @@
     }
     if (st.liv.storici) DATI.storici.forEach(s => metti(L.circleMarker([s[3], s[4]], {
       radius: raggio(s[5]), color: "#2E1C12", weight: 2.5, dashArray: "4 3", fillColor: "#fff", fillOpacity: .55
-    }).bindPopup(`<b>${s[6]}, ${s[0]}</b><br>Magnitudo stimata: ${num(s[5])}<br>Per i terremoti più antichi la stima viene dai danni descritti nei documenti dell'epoca.`)));
+    }).bindPopup(`<b>${s[6]}, ${s[0]}</b><br>Magnitudo stimata: ${num(s[5])}${/^\d/.test(s[7] || "") ? `<br>Intensità massima (Mercalli): ${s[7]}` : ""}<br>Per i terremoti più antichi la stima viene dai danni descritti nei documenti dell'epoca.`)));
     if (st.liv.eventi) [...trovati].sort((x, y) => y[4] - x[4]).forEach(e => metti(L.circleMarker([e[1], e[2]], {
       radius: raggio(e[4]), color: "#2E1C12", weight: .9, fillColor: COL_P[Logica.fascia(e[3])] || "#999", fillOpacity: .85
     }).bindPopup(() => testo(e))));
@@ -87,6 +100,9 @@
     const ev = Logica.misurati(trovati, $("tondi").checked);
     $("tabella").innerHTML = Logica.classi(ev).map(c =>
       `<tr><td>${c.a > 9 ? "5,0 e oltre" : num(c.da) + "–" + num(c.a - .1)}</td><td>${num(c.n, 0)}</td><td>${c.n ? num(c.mediana) + " km" : "–"}</td></tr>`).join("");
+    const anni = Logica.misurati(Logica.filtra(DATI.eventi, { ...st, mag: 3, fasce: [0, 1, 2, 3] }), $("tondi").checked);
+    $("tabella2").innerHTML = Logica.quote(anni).map((q, i) =>
+      `<tr><td>${NOMI_P[i]}</td><td>${num(q.n, 0)}</td><td>${num(q.forti, 0)}</td><td>${q.n >= 50 ? num(q.quota) : "pochi dati"}</td></tr>`).join("");
     const cv = $("grafico"), w = cv.clientWidth, h = cv.clientHeight, r = devicePixelRatio || 1;
     if (!w) return;
     cv.width = w * r; cv.height = h * r;
@@ -133,6 +149,7 @@
     `<label><input type="checkbox" value="${k}">${c ? `<span class="pallino" style="background:${c}"></span>` : ""}${n}</label>`).join("");
   caselle("fasce", NOMI_P.map((n, i) => [i, n, COL_P[i]]));
   caselle("livelli", Object.entries(LIV));
+  $("livelli").querySelector("[value=stazioni]").insertAdjacentHTML("afterend", '<span class="tri"></span>');
   $("da").min = $("al").min = A0;
   $("da").max = $("al").max = A1;
   let attesa = 0;
@@ -163,6 +180,7 @@
     document.querySelectorAll("[name=ip]").forEach(i => i.checked = false);
     $("prova").hidden = $("verdetto").hidden = true;
     document.querySelectorAll("details").forEach(d => d.open = false);
+    colora = "ag"; document.querySelector("[name=col][value=ag]").checked = true; legenda();
     mappa.closePopup(); inquadra(); vai(scheda);
   };
 
@@ -179,21 +197,27 @@
   // ---- indagine 2
   $("ipotesi").onchange = () => { $("prova").hidden = false; $("verdetto").hidden = true; grafico(); };
   $("verifica").onclick = () => {
-    const ok = document.querySelector("[name=ip]:checked")?.value === "nessuno";
-    $("verdetto").innerHTML = `<p class="avviso"><b>${ok ? "I dati sono d'accordo con la tua ipotesi." : "I dati non confermano la tua ipotesi."}</b> Usando tutti i terremoti di questa zona, non si vede un legame tra profondità e magnitudo.${ok ? "" : " Agli scienziati succede spesso: anche un'ipotesi smentita insegna qualcosa."}</p>
-      <p>La <b>magnitudo</b> dipende soprattutto da quanto è grande la parte di faglia che si muove e da quanto scivola.</p>
-      <p>La <b>profondità</b> conta per un altro motivo: a parità di magnitudo, un terremoto superficiale di solito si sente più forte vicino all'epicentro.</p>
-      <p class="nota">Con pochi terremoti può sembrare che un legame ci sia: per questo conviene usare tutti i dati.</p>`;
+    const v = document.querySelector("[name=ip]:checked")?.value;
+    const titolo = { forte: "In parte hai ragione.", debole: "I dati non confermano la tua ipotesi.", nessuno: "Quasi: una regola semplice non c'è, ma una tendenza sì." }[v];
+    $("verdetto").innerHTML = `<p class="avviso"><b>${titolo}</b> Conoscere la profondità non basta per sapere la magnitudo: tra 5 e 10 km trovi scosse piccole e scosse molto forti.</p>
+      <p>Però, studiando moltissimi terremoti in altre zone del mondo, si è visto che tra circa 5 e 15 km, scendendo, <b>aumenta la quota di scosse forti</b>. Una spiegazione è che più in basso le rocce sono più compresse e, quando una rottura comincia, riesce a propagarsi di più.</p>
+      <p>Nelle Marche e dintorni la tendenza è <b>debole</b>: cercala nella tabella delle scosse forti. Oltre i 20 km i terremoti sono pochi, quindi quel valore è meno sicuro.</p>
+      <p>La <b>magnitudo</b> dipende da quanto è grande la parte di faglia che si muove e da quanto scivola. La <b>profondità</b> influisce anche sugli effetti: a parità di magnitudo, un terremoto superficiale di solito si sente più forte vicino all'epicentro.</p>`;
     $("verdetto").hidden = false;
   };
 
   // ---- indagine 3
-  $("legag").innerHTML = NOMI_AG.map((n, i) => `<span class="voce"><span class="pallino q" style="background:${COL_AG[i]}"></span>${n}</span>`).join("");
+  function legenda() {
+    const [col, nomi] = colora === "ag" ? [COL_AG, NOMI_AG] : [[...COL_M, "#C9C9C9"], [...NOMI_M, "nessun dato"]];
+    $("legag").innerHTML = nomi.map((n, i) => `<span class="voce"><span class="pallino q" style="background:${col[i]}"></span>${n}</span>`).join("");
+  }
+  $("colora").onchange = e => { colora = e.target.value; legenda(); aggiorna(); };
+  legenda();
   const opzioni = DATI.comuni.map((c, i) => `<option value="${i}">${c.n}</option>`).join("");
   function confronta() {
     [1, 2].forEach(k => {
       const c = DATI.comuni[$("c" + k).value];
-      $("d" + k).innerHTML = `<dt>Pericolosità</dt><dd>${num(c.ag, 2)} g</dd><dt>Abitanti</dt><dd>${num(c.pop, 0)}</dd><dt>Zona sismica ufficiale</dt><dd>${c.z}</dd><dt>Vulnerabilità</dt><dd>dato mancante</dd>`;
+      $("d" + k).innerHTML = `<dt>Pericolosità</dt><dd>${num(c.ag, 2)} g</dd><dt>Intensità massima osservata (Mercalli)</dt><dd>${c.mcs ? c.mcs[1] : "nessun dato"}</dd><dt>Quando</dt><dd>${c.mcs ? `${c.mcs[2]}, ${c.mcs[3]}` : "–"}</dd><dt>Abitanti</dt><dd>${num(c.pop, 0)}</dd><dt>Zona sismica ufficiale</dt><dd>${c.z}</dd><dt>Vulnerabilità</dt><dd>dato mancante</dd>`;
     });
     $("stesso").hidden = $("c1").value !== $("c2").value;
   }
@@ -205,6 +229,8 @@
 
   $("agg").textContent = new Date(DATI.aggiornato).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
   addEventListener("resize", () => { if (scheda === 2) grafico(); });
+  const prof = Logica.misurati(DATI.eventi).map(e => e[3]).sort((x, y) => x - y);
+  $("nove").textContent = Math.round(prof[Math.floor(prof.length * .9)]);
   aggiorna();
   window.APP = { mappa, stato: () => st, trovati: () => trovati };
 })();
