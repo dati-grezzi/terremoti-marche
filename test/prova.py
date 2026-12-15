@@ -81,6 +81,28 @@ with sync_playwright() as p:
         assert pg.is_visible("#stesso")
         assert L("document.documentElement.scrollWidth<=innerWidth"), "scorrimento orizzontale"
 
+        # magnitudo e spostamento
+        assert abs(L("Logica.magnitudo(22,13.1,.8)") - 6.49) < .01 and abs(L("Logica.spostamentoTipico(6)") - .42) < .01
+        assert L("DATI.singole.filter(s=>Math.abs(Logica.magnitudo(s.l,s.w,s.d)-s.m)>.15).map(s=>s.nome)") == ["Bagnacavallo"]
+        pg.click("#t4")
+        pg.wait_for_timeout(400)
+        assert not pg.is_visible("#filtri")
+        L("scrollTo(0,0);document.querySelector('aside').scrollTo(0,0)")
+        foto("5")
+        for id_, m in (("ITIS149", "5,5"), ("ITIS145", "5,9"), ("ITIS146", "6,5"), ("ITIS002", "6,7")):
+            pg.click(f"[data-id={id_}]")
+            assert pg.inner_text("#emme") == m, (id_, pg.inner_text("#emme"))
+        pg.click("[data-id=ITIS146]")
+        L("document.querySelector('#lu').scrollIntoView({block:'start'})")
+        foto("5b")
+        L("document.querySelector('#graficoD').scrollIntoView({block:'center'})")
+        foto("5c")
+        usa("lu", 1); usa("la", 1); usa("sp", 1)
+        assert pg.inner_text("#emme") == "3,6"
+        usa("lu", 40); usa("la", 16); usa("sp", 200)
+        assert pg.inner_text("#emme") == "7,0"
+        assert L("document.documentElement.scrollWidth<=innerWidth")
+
         # logo e stazioni
         assert pg.get_attribute(".pow a", "href") == "https://datigrezzi.it/"
         pg.click("#t1")

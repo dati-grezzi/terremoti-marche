@@ -30,8 +30,13 @@ const Logica = (() => {
     const m = (a + b) / 2;
     return m >= 225 && m <= 315 ? "distensione" : m >= 45 && m <= 135 ? "compressione" : "altro";
   }
+  // Momento sismico M0 = rigidità × area × spostamento (30 GPa, come nel DISS); Mw = 2/3 (log10 M0 − 9,1)
+  const magnitudo = (km, larghezza, metri) => 2 / 3 * (Math.log10(3e10 * km * larghezza * 1e6 * metri) - 9.1);
+  // Area tipica in km² = 10^(M − 4), da Leonard (2010, 2014); lo spostamento segue dal momento
+  const areaTipica = m => 10 ** (m - 4);
+  const spostamentoTipico = m => 10 ** (1.5 * m + 9.1) / (3e10 * areaTipica(m) * 1e6);
   const luogo = s => s
     .replace(/^(\d+) km ([NSEW]+) /, (_, k, d) => `${k} km a ${d.replace(/W/g, "O")} di `)
     .replace(/ \[Mare\]/i, " (in mare)");
-  return { FASCE, CLASSI_M, fascia, filtra, mediana, misurati, classi, quote, tipoFaglia, luogo };
+  return { FASCE, CLASSI_M, fascia, filtra, mediana, misurati, classi, quote, tipoFaglia, magnitudo, areaTipica, spostamentoTipico, luogo };
 })();

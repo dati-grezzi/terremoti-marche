@@ -9,10 +9,11 @@
 <main><div id="mappa" aria-label="Mappa dei terremoti"></div>
 <aside>
 <nav role="tablist">
-<button role="tab" id="t1" aria-controls="s1" aria-selected="true">1. Faglie</button>
-<button role="tab" id="t2" aria-controls="s2" aria-selected="false">2. Profondità</button>
-<button role="tab" id="t3" aria-controls="s3" aria-selected="false">3. Rischio</button></nav>
-<section class="filtri" aria-label="Filtri">
+<button role="tab" id="t1" aria-controls="s1" aria-selected="true"><span>1. </span>Faglie</button>
+<button role="tab" id="t4" aria-controls="s4" aria-selected="false"><span>2. </span>Magnitudo</button>
+<button role="tab" id="t2" aria-controls="s2" aria-selected="false"><span>3. </span>Profondità</button>
+<button role="tab" id="t3" aria-controls="s3" aria-selected="false"><span>4. </span>Rischio</button></nav>
+<section class="filtri" id="filtri" aria-label="Filtri">
 <div class="testa"><div id="trovati" aria-live="polite"></div><button class="btn" id="azzera">Ricomincia</button></div>
 <div class="riga"><label for="da">Dal <output id="oda"></output></label><input type="range" id="da">
 <label for="al">Al <output id="oal"></output></label><input type="range" id="al">
@@ -32,6 +33,31 @@
 <details><summary>In quale zona i terremoti sono più fitti?</summary><p>Lungo l'Appennino, in una fascia allungata da nord-ovest a sud-est. Altri terremoti si trovano lungo la costa e in mare.</p></details>
 <details><summary>Che cosa noti accendendo le faglie?</summary><p>Molti terremoti cadono vicino alle strutture attive. Nell'Appennino prevale la distensione, sulla costa e in Adriatico la compressione.</p></details>
 <details><summary>Perché alcuni terremoti sono lontani dalle linee?</summary><p>La mappa riporta solo le strutture conosciute e capaci di terremoti forti. Esistono anche faglie più piccole o non ancora riconosciute, e ogni posizione ha un margine di errore.</p></details></section>
+
+<section id="s4" role="tabpanel" aria-labelledby="t4" hidden><h2>Da che cosa dipende la magnitudo?</h2>
+<p>In un terremoto una parte della faglia si rompe e i due blocchi scivolano di colpo. Contano due cose: <b>quanto è grande la parte che si rompe</b> e <b>di quanto si sposta</b>. Prova tu.</p>
+<div class="riga"><label for="lu">Lunghezza <output id="olu"></output></label><input type="range" id="lu" min="1" max="40" step="0.1">
+<label for="la">Larghezza <output id="ola"></output></label><input type="range" id="la" min="1" max="16" step="0.1">
+<label for="sp">Spostamento <output id="osp"></output></label><input type="range" id="sp" min="1" max="200" step="1"></div>
+<div class="esito" aria-live="polite">Magnitudo <b id="emme"></b></div>
+<p class="nota" id="confronto"></p>
+<svg id="gradino" viewBox="0 0 430 205" role="img" aria-label="I due blocchi della faglia spostati, accanto a una persona alta 1,60 metri"></svg>
+<p class="nota">Spostamento in scala con una persona di 1,60 m. Avviene in profondità, lungo la faglia: in superficie può arrivare solo in parte, oppure non vedersi affatto.</p>
+<svg id="rottura" viewBox="0 0 430 190" role="img" aria-label="Superficie di faglia che si rompe, vista di fronte"></svg>
+<h3>Faglie vere della zona</h3>
+<p>Scegli un terremoto, oppure tocca una faglia sulla mappa.</p>
+<ul class="leg"><li><span class="tratto" style="color:var(--dist)"></span><b>Distensione</b></li><li><span class="tratto" style="color:var(--comp);border-top-style:dashed"></span><b>Compressione</b></li></ul>
+<div id="veri"></div>
+<h3>Più spostamento, più magnitudo</h3>
+<p>Ogni punto è una faglia della zona. La linea è l'andamento tipico. Il rombo è la faglia che hai costruito tu.</p>
+<canvas id="graficoD" role="img" aria-label="Grafico dello spostamento medio in funzione della magnitudo per le faglie della zona"></canvas>
+<ul class="leg"><li><span class="pallino" style="background:var(--ruggine);display:inline-block;vertical-align:middle;margin-right:8px"></span>Terremoti dal 1997 in poi, studiati con gli strumenti moderni</li>
+<li><span class="pallino" style="background:#fff;display:inline-block;vertical-align:middle;margin-right:8px"></span>Faglie con valori stimati, spesso proprio con formule come questa</li></ul>
+<h3>La regola</h3>
+<table><thead><tr><th>Magnitudo</th><th>Area rotta</th><th>Spostamento medio</th></tr></thead><tbody id="tabella4"></tbody></table>
+<p class="avviso"><b>Un grado di magnitudo in più</b> vuol dire circa 10 volte l'area, 3 volte lo spostamento e 32 volte l'energia.</p>
+<details><summary>Due faglie si spostano entrambe di 40 cm. Hanno la stessa magnitudo?</summary><p>Solo se si rompe un'area uguale. Con lo stesso spostamento, la faglia che si rompe su un'area più grande produce una magnitudo maggiore. Provalo: lascia fermo lo spostamento e allunga la faglia.</p></details>
+<details><summary>Come si calcola?</summary><p>Si moltiplicano la rigidità delle rocce, l'area rotta e lo spostamento medio: il risultato è il <b>momento sismico</b>. La magnitudo momento (Mw) si ricava da quel numero. Sono valori medi: in alcuni punti la faglia si sposta molto di più, in altri molto meno.</p></details></section>
 
 <section id="s2" role="tabpanel" aria-labelledby="t2" hidden><h2>Un terremoto più profondo è anche più forte?</h2>
 <p>Prima di guardare i dati, scegli la tua ipotesi.</p>
@@ -84,6 +110,6 @@
 <p class="nota">La pericolosità è l'accelerazione del terreno che ha il 10% di probabilità di essere superata in 50 anni, su terreno rigido. Qui è la media dei punti INGV dentro ogni comune. L'intensità è la più alta documentata in una località del comune: dove mancano documenti antichi può essere più bassa del vero.</p>
 <p class="avviso">Questa mappa serve a studiare. Non dice se un paese o un edificio è sicuro.</p></section>
 
-<footer><p><b>Fonti.</b> Terremoti: <a href="https://terremoti.ingv.it">INGV</a>, dal 1985, magnitudo da 3,0, aggiornati al <span id="agg"></span>. Storici: <a href="https://emidius.mi.ingv.it/CPTI15-DBMI15/">CPTI15, INGV</a> (CC BY 4.0), magnitudo da 5,5. Intensità: <a href="https://emidius.mi.ingv.it/CPTI15-DBMI15/">DBMI15 e CPTI15, INGV</a> (CC BY 4.0). Stazioni: <a href="https://terremoti.ingv.it/instruments">INGV</a>, attive alla data dei dati. Spessore della crosta: <a href="https://doi.org/10.1016/j.tecto.2022.229237">Piana Agostinetti e altri, 2022</a>. Profondità e magnitudo: <a href="https://pubs.usgs.gov/publication/70019416">Mori e Abercrombie, 1997</a>. Faglie: <a href="https://doi.org/10.13127/diss3.3.1">DISS 3.3.1, INGV</a> (CC BY 4.0). Pericolosità: <a href="https://doi.org/10.13127/sh/mps04/ag">MPS04, INGV</a> (CC BY 4.0). Zona sismica: Protezione Civile, 2025. Abitanti: Wikidata. Confini: openpolis, da dati ISTAT. Rilievo: Terrain Tiles (Mapzen, AWS). Mappa: Leaflet. Dati semplificati per uso didattico.</p>
+<footer><p><b>Fonti.</b> Terremoti: <a href="https://terremoti.ingv.it">INGV</a>, dal 1985, magnitudo da 3,0, aggiornati al <span id="agg"></span>. Storici: <a href="https://emidius.mi.ingv.it/CPTI15-DBMI15/">CPTI15, INGV</a> (CC BY 4.0), magnitudo da 5,5. Intensità: <a href="https://emidius.mi.ingv.it/CPTI15-DBMI15/">DBMI15 e CPTI15, INGV</a> (CC BY 4.0). Stazioni: <a href="https://terremoti.ingv.it/instruments">INGV</a>, attive alla data dei dati. Spessore della crosta: <a href="https://doi.org/10.1016/j.tecto.2022.229237">Piana Agostinetti e altri, 2022</a>. Profondità e magnitudo: <a href="https://pubs.usgs.gov/publication/70019416">Mori e Abercrombie, 1997</a>. Dimensioni tipiche: <a href="https://doi.org/10.1785/0120090189">Leonard, 2010</a>. Faglie e spostamenti: <a href="https://doi.org/10.13127/diss3.3.1">DISS 3.3.1, INGV</a> (CC BY 4.0). Pericolosità: <a href="https://doi.org/10.13127/sh/mps04/ag">MPS04, INGV</a> (CC BY 4.0). Zona sismica: Protezione Civile, 2025. Abitanti: Wikidata. Confini: openpolis, da dati ISTAT. Rilievo: Terrain Tiles (Mapzen, AWS). Mappa: Leaflet. Dati semplificati per uso didattico.</p>
 <p>La pagina non raccoglie né salva le risposte.</p></footer></aside></main>
 <script>{{leaflet.js}}</script><script>{{dati.js}}</script><script>{{logica.js}}</script><script>{{app.js}}</script></body></html>

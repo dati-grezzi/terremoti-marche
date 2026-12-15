@@ -86,6 +86,12 @@
         metti(L.geoJSON(s.g, { style: { color: COL_F[t], weight: 4, dashArray: TRATTO[t], lineCap: "butt" } }).bindPopup(schedaFaglia(s)));
       });
     }
+    if (scheda === 4) DATI.singole.forEach(s => {
+      const t = Logica.tipoFaglia(s.rake);
+      metti(L.geoJSON(s.g, { style: { color: COL_F[t], weight: 2.5, dashArray: TRATTO[t], fillColor: COL_F[t], fillOpacity: .28 } })
+        .bindPopup(`<b>${s.nome}</b><br>${s.anno ? "Terremoto del " + s.anno : "Nessun terremoto storico noto"}<br>Lunghezza ${num(s.l)} km, larghezza ${num(s.w)} km<br>Spostamento medio: ${num(s.d * 100, 0)} cm<br>Magnitudo: ${num(s.m)}`)
+        .on("click", () => carica(s)));
+    });
     if (st.liv.storici) DATI.storici.forEach(s => metti(L.circleMarker([s[3], s[4]], {
       radius: raggio(s[5]), color: "#2E1C12", weight: 2.5, dashArray: "4 3", fillColor: "#fff", fillOpacity: .55
     }).bindPopup(`<b>${s[6]}, ${s[0]}</b><br>Magnitudo stimata: ${num(s[5])}${/^\d/.test(s[7] || "") ? `<br>Intensità massima (Mercalli): ${s[7]}` : ""}<br>Per i terremoti più antichi la stima viene dai danni descritti nei documenti dell'epoca.`)));
@@ -163,7 +169,7 @@
     $("spiega1").hidden = !st.liv.faglie;
     $("accendi").textContent = st.liv.faglie ? "Spegni le faglie" : "Ora accendi le faglie";
     cancelAnimationFrame(attesa);
-    attesa = requestAnimationFrame(() => { disegna(); if (scheda === 2) grafico(); });
+    attesa = requestAnimationFrame(() => { disegna(); if (scheda === 2) grafico(); if (scheda === 4) costruttore(); });
   }
   $("da").oninput = e => { st.da = +e.target.value; aggiorna(); };
   $("al").oninput = e => { st.a = +e.target.value; aggiorna(); };
@@ -187,12 +193,93 @@
   // ---- schede
   function vai(n) {
     scheda = n;
-    [1, 2, 3].forEach(i => { $("s" + i).hidden = i !== n; $("t" + i).setAttribute("aria-selected", i === n); });
+    [1, 2, 3, 4].forEach(i => { $("s" + i).hidden = i !== n; $("t" + i).setAttribute("aria-selected", i === n); });
+    $("filtri").hidden = n === 4;
     st.liv.comuni = n === 3;
-    st.liv.eventi = n !== 3;
+    st.liv.eventi = n < 3;
     aggiorna();
   }
-  [1, 2, 3].forEach(i => $("t" + i).onclick = () => { if (i !== scheda) vai(i); });
+  [1, 2, 3, 4].forEach(i => $("t" + i).onclick = () => { if (i !== scheda) vai(i); });
+
+  // ---- costruisci il terremoto
+  const VERI = [["ITIS149", "Pesaro 2022"], ["ITIS145", "Visso 2016"], ["ITIS131", "L'Aquila 2009"], ["ITIS146", "Norcia 2016"], ["ITIS002", "Fucino 1915"]];
+  let faglia = null;
+  const metri = d => d < 1 ? num(d * 100, 0) + " cm" : num(d) + " m";
+  function carica(s) {
+    $("lu").value = s.l; $("la").value = s.w; $("sp").value = Math.round(s.d * 100);
+    faglia = s; costruttore();
+  }
+  function costruttore() {
+    const l = +$("lu").value, w = +$("la").value, d = $("sp").value / 100, m = Logica.magnitudo(l, w, d);
+    $("olu").value = num(l) + " km"; $("ola").value = num(w) + " km"; $("osp").value = num(d * 100, 0) + " cm";
+    $("emme").textContent = num(m);
+    $("confronto").textContent = faglia
+      ? `${faglia.nome}${faglia.anno ? ", " + faglia.anno : ""}: il database delle faglie indica magnitudo ${num(faglia.m)}.${num(faglia.m) === num(m) ? "" : " La differenza dipende dalle misure, che hanno sempre un margine di errore."}`
+      : `Area rotta: ${num(l * w, 0)} km². Per questa magnitudo lo spostamento tipico è circa ${metri(Logica.spostamentoTipico(m))}.`;
+    // Blocchi: 45 px = 1 m, faglia inclinata di 60 gradi
+    const px = 45, y0 = 84, v = d * px * Math.sin(Math.PI / 3), X = y => 190 + (y - y0) / Math.tan(Math.PI / 3), y1 = y0 + v, f = 205;
+    const strato = 26, sp = 12;
+    $("gradino").innerHTML = `<path d="M0 ${y0}H190L${X(f)} ${f}H0Z" fill="#E3A445"/>
+      <path d="M0 ${y0 + strato}H${X(y0 + strato)}L${X(y0 + strato + sp)} ${y0 + strato + sp}H0Z" fill="#8C3A1E"/>
+      <path d="M${X(y1)} ${y1}H430V${f}H${X(f)}Z" fill="#EFC25E"/>
+      ${y1 + strato < f ? `<path d="M${X(y1 + strato)} ${y1 + strato}H430V${Math.min(f, y1 + strato + sp)}H${X(Math.min(f, y1 + strato + sp))}Z" fill="#8C3A1E"/>` : ""}
+      <path d="M190 ${y0}L${X(f)} ${f}" stroke="#2E1C12" stroke-width="3"/>
+      <g fill="#12324A" transform="translate(330 ${y1})"><circle cy="-64" r="8"/><path d="M-9 -54H9V-28H5V0H-5V-28H-9Z"/></g>
+      <text x="348" y="${y1 - 30}">1,60 m</text><text x="10" y="${y0 - 10}">Spostamento: ${num(d * 100, 0)} cm</text>`;
+    const k = 9, op = .25 + .7 * Math.min(1, d / 1.2);
+    $("rottura").innerHTML = `<rect x="30" y="26" width="360" height="144" fill="#EBD9BC"/>
+      <rect x="${210 - l * k / 2}" y="26" width="${l * k}" height="${w * k}" fill="#A8452A" fill-opacity="${op}" stroke="#4A2A18" stroke-width="2"/>
+      <text x="30" y="18">Parte che si rompe: ${num(l)} × ${num(w)} km</text><text x="30" y="187">Riquadro: 40 × 16 km</text>`;
+    graficoD();
+  }
+  let puntiD = [];
+  function graficoD() {
+    const cv = $("graficoD"), W = cv.clientWidth, h = cv.clientHeight, r = devicePixelRatio || 1;
+    if (!W) return;
+    cv.width = W * r; cv.height = h * r;
+    const g = cv.getContext("2d");
+    g.scale(r, r); g.font = '15px "Segoe UI",system-ui,sans-serif';
+    const sx = 46, dx = 14, su = 28, giu = 46, M0 = 5, M1 = 7, D1 = 1.4;
+    const X = m => sx + (m - M0) / (M1 - M0) * (W - sx - dx), Y = d => h - giu - d / D1 * (h - su - giu);
+    g.strokeStyle = "#E2D6C6"; g.fillStyle = "#6A5548"; g.textAlign = "right"; g.textBaseline = "middle";
+    for (let c = 0; c <= 125; c += 25) { const y = Y(c / 100); g.beginPath(); g.moveTo(sx, y); g.lineTo(W - dx, y); g.stroke(); g.fillText(c, sx - 8, y); }
+    g.textAlign = "center";
+    for (let m = M0; m <= M1; m += .5) g.fillText(num(m), X(m), h - giu + 15);
+    g.fillText("Magnitudo", (sx + W) / 2, h - 10);
+    g.textAlign = "left"; g.fillText("Spostamento medio (cm)", 4, 10);
+    g.strokeStyle = "#1A625C"; g.lineWidth = 2.5; g.beginPath();
+    for (let m = M0; m <= M1 + 1e-9; m += .05) g.lineTo(X(m), Y(Logica.spostamentoTipico(m)));
+    g.stroke();
+    puntiD = DATI.singole.map(s => ({ x: X(s.m), y: Y(s.d), s }));
+    g.lineWidth = 1.5; g.strokeStyle = "#4A2A18";
+    [...puntiD].sort((a, b) => (a.s.anno >= 1997) - (b.s.anno >= 1997)).forEach(p => {
+      g.fillStyle = p.s.anno >= 1997 ? "#A8452A" : "#fff"; g.beginPath(); g.arc(p.x, p.y, 5.5, 0, 7); g.fill(); g.stroke();
+    });
+    const d = $("sp").value / 100, m = Logica.magnitudo(+$("lu").value, +$("la").value, d);
+    if (m >= M0 && m <= M1 && d <= D1) {
+      const x = X(m), y = Y(d);
+      g.fillStyle = "#E3A445"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y - 11); g.lineTo(x + 11, y); g.lineTo(x, y + 11); g.lineTo(x - 11, y); g.closePath(); g.fill(); g.stroke();
+    }
+  }
+  const suggerisciD = v => {
+    const b = $("graficoD").getBoundingClientRect(), x = v.clientX - b.left, y = v.clientY - b.top;
+    let m = null, q = 225;
+    puntiD.forEach(p => { const t = (p.x - x) ** 2 + (p.y - y) ** 2; if (t < q) { q = t; m = p.s; } });
+    tip.hidden = !m;
+    if (m) {
+      tip.innerHTML = `<b>${m.nome}</b>${m.anno ? ", " + m.anno : ""}<br>Magnitudo ${num(m.m)}, spostamento ${num(m.d * 100, 0)} cm`;
+      tip.style.left = Math.max(4, Math.min(v.clientX + 12, innerWidth - 270)) + "px";
+      tip.style.top = Math.max(4, v.clientY - 70) + "px";
+    }
+  };
+  $("graficoD").addEventListener("pointermove", suggerisciD);
+  $("graficoD").addEventListener("pointerdown", suggerisciD);
+  $("graficoD").addEventListener("pointerleave", () => tip.hidden = true);
+  ["lu", "la", "sp"].forEach(i => $(i).oninput = () => { faglia = null; costruttore(); });
+  $("veri").innerHTML = VERI.map(([id, n]) => `<button class="btn" data-id="${id}">${n}</button>`).join("");
+  $("veri").onclick = e => { const id = e.target.dataset.id; if (id) carica(DATI.singole.find(s => s.id === id)); };
+  $("tabella4").innerHTML = [4, 5, 6, 7].map(m => `<tr><td>${m}</td><td>${num(Logica.areaTipica(m), 0)} km²</td><td>circa ${metri(Logica.spostamentoTipico(m))}</td></tr>`).join("");
+  $("lu").value = 10; $("la").value = 8; $("sp").value = 30;
 
   // ---- indagine 2
   $("ipotesi").onchange = () => { $("prova").hidden = false; $("verdetto").hidden = true; grafico(); };
@@ -202,7 +289,7 @@
     $("verdetto").innerHTML = `<p class="avviso"><b>${titolo}</b> Conoscere la profondità non basta per sapere la magnitudo: tra 5 e 10 km trovi scosse piccole e scosse molto forti.</p>
       <p>Però, studiando moltissimi terremoti in altre zone del mondo, si è visto che tra circa 5 e 15 km, scendendo, <b>aumenta la quota di scosse forti</b>. Una spiegazione è che più in basso le rocce sono più compresse e, quando una rottura comincia, riesce a propagarsi di più.</p>
       <p>Nelle Marche e dintorni la tendenza è <b>debole</b>: cercala nella tabella delle scosse forti. Oltre i 20 km i terremoti sono pochi, quindi quel valore è meno sicuro.</p>
-      <p>La <b>magnitudo</b> dipende da quanto è grande la parte di faglia che si muove e da quanto scivola. La <b>profondità</b> influisce anche sugli effetti: a parità di magnitudo, un terremoto superficiale di solito si sente più forte vicino all'epicentro.</p>`;
+      <p>La <b>magnitudo</b> dipende da quanto è grande la parte di faglia che si muove e da quanto scivola: lo hai provato nella scheda Magnitudo. La <b>profondità</b> influisce anche sugli effetti: a parità di magnitudo, un terremoto superficiale di solito si sente più forte vicino all'epicentro.</p>`;
     $("verdetto").hidden = false;
   };
 
@@ -228,7 +315,7 @@
   confronta();
 
   $("agg").textContent = new Date(DATI.aggiornato).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
-  addEventListener("resize", () => { if (scheda === 2) grafico(); });
+  addEventListener("resize", () => { if (scheda === 2) grafico(); if (scheda === 4) graficoD(); });
   const prof = Logica.misurati(DATI.eventi).map(e => e[3]).sort((x, y) => x - y);
   $("nove").textContent = Math.round(prof[Math.floor(prof.length * .9)]);
   aggiorna();

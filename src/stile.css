@@ -61,6 +61,13 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;marg
 th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--riga)}
 th:first-child,td:first-child{text-align:left}
 th{font-size:15px;color:var(--ink2)}
+.esito{display:flex;align-items:baseline;gap:12px;margin:12px 0 4px;font-size:19px}
+.esito b{font-size:46px;line-height:1;font-variant-numeric:tabular-nums;color:var(--ruggine)}
+#gradino,#rottura{width:100%;height:auto;display:block;margin:4px 0}
+#gradino text,#rottura text{font:600 15px "Segoe UI",system-ui,sans-serif;fill:var(--ink)}
+#veri{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+#veri .btn{font-size:16px;padding:6px 11px}
+#graficoD{width:100%;height:300px;display:block;touch-action:pan-y}
 .check{display:flex;gap:10px;align-items:center;margin:0 0 12px;cursor:pointer}
 .check input{width:20px;height:20px;accent-color:var(--bruno);flex:none}
 .due{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -87,6 +94,7 @@ footer a{color:var(--teal)}
   h1{font-size:21px}
   .pow{font-size:14px}
   .pow img{height:21px}
-  nav button{font-size:16px}
+  nav button{font-size:15.5px;padding-left:2px;padding-right:2px}
+  nav button span{display:none}
   .riga{grid-template-columns:104px minmax(0,1fr)}
 }

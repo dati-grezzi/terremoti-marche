@@ -111,6 +111,26 @@ def sorgenti(strato):
              "mag": f["properties"]["maxmag"], "g": geo(f["geometry"], 3)}
             for f in json.loads(scarica(u))["features"] if f["geometry"] and nell_area(f["geometry"])]
 
+def rettangolo(g):
+    """Le geometrie DISS uniscono faglia, freccia e traccia in superficie: resta solo il poligono più grande."""
+    area = lambda a: abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(a, a[1:] + a[:1])))
+    poligoni = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+    return {"type": "Polygon", "coordinates": [[p[:2] for p in max((q[0] for q in poligoni), key=lambda a: area([p[:2] for p in a]))]]}
+
+def singole():
+    """Sorgenti individuali DISS: lunghezza e larghezza (km), spostamento medio (m), magnitudo, anno."""
+    u = ("https://services.seismofaults.eu/DISS_current/ows?service=WFS&version=1.1.0&request=GetFeature"
+         "&typeName=DISS331:iss331&outputFormat=application/json")
+    out = []
+    for f in json.loads(scarica(u))["features"]:
+        p = f["properties"]
+        if not f["geometry"] or not nell_area(f["geometry"]): continue
+        anno = re.search(r"\b(\d{4})\b", p["latesteq"] or "")
+        out.append({"id": p["idsource"], "nome": p["sourcename"], "rake": [p["rake"], p["rake"]], "l": p["length"],
+                    "w": p["width"], "d": p["avgdispl"], "m": p["maxmag"], "anno": int(anno[1]) if anno else None,
+                    "g": geo(rettangolo(f["geometry"]), 3)})
+    return out
+
 def dentro(x, y, g):
     for pol in ([g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]):
         si = False
@@ -180,7 +200,7 @@ if __name__ == "__main__":
     com, reg = comuni()
     intensita_comuni(com)
     d = dict(aggiornato=OGGI, area=[[S, W], [N, E]], eventi=intensita_eventi(terremoti()), stazioni=stazioni(), storici=storici(),
-             piani=sorgenti("csspln331"), tracce=sorgenti("csstop331"), comuni=com, regioni=reg, rilievo=rilievo())
+             piani=sorgenti("csspln331"), tracce=sorgenti("csstop331"), singole=singole(), comuni=com, regioni=reg, rilievo=rilievo())
     mancanti = [c["n"] for c in com if not (c["pop"] and c["z"] and c["ag"])]
     assert len(com) == 225 and not mancanti, mancanti
     (RADICE / "src" / "dati.js").write_text("const DATI=" + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
