@@ -1,0 +1,88 @@
+"""Prove nel browser. Uso: python test/prova.py [indirizzo] [cartella immagini]"""
+import json, pathlib, sys
+from playwright.sync_api import sync_playwright
+
+R = pathlib.Path(__file__).resolve().parent.parent
+URL = sys.argv[1] if len(sys.argv) > 1 else (R / "index.html").as_uri()
+IMG = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else None
+ev = json.loads((R / "src/dati.js").read_text(encoding="utf-8")[11:-2])["eventi"]
+atteso = lambda da, a, m: sum(da <= int(e[0][:4]) <= a and e[4] >= m for e in ev)
+
+with sync_playwright() as p:
+    b = p.chromium.launch(channel="chrome")
+    for nome, w, h in (("lim", 1920, 1080), ("tablet", 1024, 768), ("telefono", 390, 844)):
+        pg = b.new_page(viewport={"width": w, "height": h})
+        err, rete = [], []
+        pg.on("pageerror", lambda e: err.append(str(e)))
+        pg.on("console", lambda m: m.type == "error" and err.append(m.text))
+        pg.on("request", lambda r: r.url.startswith("http") and r.url != URL and rete.append(r.url))
+        pg.goto(URL)
+        pg.wait_for_timeout(700)
+        L = pg.evaluate
+        foto = lambda n: IMG and pg.screenshot(path=str(IMG / f"{nome}-{n}.png"))
+        n = lambda: L("APP.trovati().length")
+        usa = lambda i, v: L("([i,v])=>{const e=document.getElementById(i);e.value=v;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'))}", [i, v])
+
+        # logica
+        assert L("Logica.mediana([3,1,2])") == 2 and L("Logica.mediana([4,1,2,3])") == 2.5 and L("Logica.mediana([])") is None
+        assert [L(f"Logica.tipoFaglia({r})") for r in ([260, 280], [80, 100], [170, 230])] == ["distensione", "compressione", "altro"]
+        assert [L(f"Logica.fascia({x})") for x in ("null", -1, 0, 5, 10, 20, 70)] == [-1, -1, 0, 1, 2, 3, 3]
+        assert L("Logica.misurati([['',0,0,null,4],['',0,0,-1,4],['',0,0,5,4],['',0,0,7,4]],true).length") == 1
+        assert L("Logica.luogo('6 km SW Norcia (PG)')") == "6 km a SO di Norcia (PG)"
+
+        # indagine 1 e filtri
+        assert n() == atteso(1985, 2026, 4), n()
+        foto("1")
+        pg.click("#accendi")
+        pg.wait_for_timeout(300)
+        assert pg.is_visible("#spiega1")
+        L("scrollTo(0,0)")
+        foto("1b")
+        usa("da", 2016); usa("al", 2016); usa("mag", 3)
+        assert n() == atteso(2016, 2016, 3)
+        usa("da", 2022)
+        assert n() == atteso(2016, 2022, 3) and L("[APP.stato().da,APP.stato().a]") == [2016, 2022]
+
+        # indagine 2: i filtri restano
+        pg.click("#t2")
+        assert n() == atteso(2016, 2022, 3) and not pg.is_visible("#prova")
+        usa("da", 1985); usa("al", 2026)
+        pg.check("[value=forte]")
+        pg.click("#verifica")
+        pg.wait_for_timeout(400)
+        assert "non confermano" in pg.inner_text("#verdetto")
+        assert sum(int(x.replace(".", "")) for x in pg.locator("#tabella td:nth-child(2)").all_inner_texts()) == len(ev)
+        L("document.querySelector('#grafico').scrollIntoView({block:'center'})")
+        foto("2")
+        for c in pg.locator("#fasce input").all(): c.uncheck()
+        assert n() == 0 and "Nessun" in pg.inner_text("#trovati")
+        pg.wait_for_timeout(200)
+        pg.click("#azzera")
+        assert n() == atteso(1985, 2026, 4)
+
+        # indagine 3
+        pg.click("#t3")
+        pg.wait_for_timeout(500)
+        L("scrollTo(0,0);document.querySelector('aside').scrollTo(0,400)")
+        foto("3")
+        assert "dato mancante" in pg.inner_text("#d1")
+        pg.select_option("#c1", pg.input_value("#c2"))
+        assert pg.is_visible("#stesso")
+        assert L("document.documentElement.scrollWidth<=innerWidth"), "scorrimento orizzontale"
+
+        # il terremoto di Norcia si apre al tocco
+        pg.click("#t1")
+        usa("mag", 6.5)
+        L("APP.mappa.setView([42.83,13.109],11,{animate:false});0")
+        pg.wait_for_timeout(400)
+        L("scrollTo(0,0)")
+        q = pg.locator("#mappa").bounding_box()
+        pg.mouse.click(q["x"] + q["width"] / 2, q["y"] + q["height"] / 2)
+        pg.wait_for_timeout(400)
+        t = pg.inner_text(".leaflet-popup-content")
+        assert "6,5" in t and "30 ottobre 2016" in t, t
+        assert not err, err
+        assert not [u for u in rete if "favicon" not in u], rete
+        print(nome, "ok")
+        pg.close()
+    b.close()
