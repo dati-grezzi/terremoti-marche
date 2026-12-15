@@ -43,8 +43,16 @@
    ["Norcia", 42.793, 13.093], ["L'Aquila", 42.35, 13.4], ["Perugia", 43.111, 12.389]]
     .forEach(([n, a, b]) => L.marker([a, b], {
       interactive: false, keyboard: false,
-      icon: L.divIcon({ className: "citta", html: n, iconSize: null, iconAnchor: [-6, 7] })
+      icon: L.divIcon({ className: "citta" + (n === "Macerata" ? " macerata" : ""), html: n, iconSize: null, iconAnchor: [-6, 7] })
     }).addTo(mappa));
+  // La città della scuola
+  L.marker([43.3068, 13.7235], {
+    interactive: false, keyboard: false, zIndexOffset: 1000,
+    icon: L.divIcon({
+      className: "citta scuola", iconSize: null, iconAnchor: [12, 12],
+      html: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l3.2 6.9 7.5.9-5.5 5.2 1.4 7.4L12 18.2l-6.6 3.7 1.4-7.4L1.3 9.3l7.5-.9z" fill="#E3A445" stroke="#2E1C12" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Civitanova Marche</span>'
+    })
+  }).addTo(mappa);
   const marche = DATI.regioni.find(r => r.n === "Marche"), confini = L.geoJSON(marche.g).getBounds();
   const inquadra = () => mappa.fitBounds(confini, { padding: [10, 10], animate: false });
   inquadra();
@@ -55,7 +63,7 @@
   });
   const testo = e => `<b>Magnitudo ${num(e[4])}</b><br>${Logica.luogo(e[6])}<br>${quando(e[0])}<br>Profondità: ${e[3] == null ? "non nota" : num(e[3]) + " km"}${e[7] ? `<br>Intensità massima (Mercalli): ${e[7]}` : ""}`;
   const mcs = c => c.mcs ? `${c.mcs[1]} (${c.mcs[2]}, ${c.mcs[3]})` : "nessun dato";
-  const schedaComune = c => `<b>${c.n}</b> (${c.p})<br>Pericolosità: ${num(c.ag, 2)} g, cioè il ${num(c.ag * 100, 0)}% della gravità<br>Intensità massima osservata (Mercalli): ${mcs(c)}<br>Abitanti: ${num(c.pop, 0)}<br>Zona sismica ufficiale: ${c.z}`;
+  const schedaComune = c => `<b>${c.n}</b> (${c.p})<br>Pericolosità: ${num(c.ag, 2)} g, una spinta di lato pari al ${num(c.ag * 100, 0)}% del peso<br>Intensità massima osservata (Mercalli): ${mcs(c)}<br>Abitanti: ${num(c.pop, 0)}<br>Zona sismica ufficiale: ${c.z}`;
   const schedaFaglia = s => `<b>${s.nome}</b><br>${NOMI_F[Logica.tipoFaglia(s.rake)]}<br>Profondità: da ${num(s.prof[0])} a ${num(s.prof[1])} km<br>Magnitudo massima stimata: ${num(s.mag)}`;
 
   const RETI = { IV: "Rete sismica nazionale INGV", MN: "Rete MedNet", VM: "Rete VM", FI: "Rete FI", EL: "Rete EL", "7F": "Rete temporanea 7F" };
@@ -301,11 +309,19 @@
   $("colora").onchange = e => { colora = e.target.value; legenda(); aggiorna(); };
   legenda();
   const opzioni = DATI.comuni.map((c, i) => `<option value="${i}">${c.n}</option>`).join("");
+  // La spinta su una persona, nei due comuni scelti per il confronto
+  function spinta() {
+    const kg = +$("peso").value, scelti = [...new Set([$("c1").value, $("c2").value])].map(i => DATI.comuni[i]);
+    $("opeso").value = kg + " kg";
+    $("spinta").innerHTML = scelti.map(c => `<b>${c.n}, ${num(c.ag, 2)} g:</b> la spinta di lato è come la forza che serve per reggere uno zaino da circa <b>${num(kg * c.ag, 0)} kg</b>.`).join("<br>");
+  }
+  $("peso").oninput = spinta;
   function confronta() {
     [1, 2].forEach(k => {
       const c = DATI.comuni[$("c" + k).value];
       $("d" + k).innerHTML = `<dt>Pericolosità</dt><dd>${num(c.ag, 2)} g</dd><dt>Intensità massima osservata (Mercalli)</dt><dd>${c.mcs ? c.mcs[1] : "nessun dato"}</dd><dt>Quando</dt><dd>${c.mcs ? `${c.mcs[2]}, ${c.mcs[3]}` : "–"}</dd><dt>Abitanti</dt><dd>${num(c.pop, 0)}</dd><dt>Zona sismica ufficiale</dt><dd>${c.z}</dd><dt>Vulnerabilità</dt><dd>dato mancante</dd>`;
     });
+    spinta();
     $("stesso").hidden = $("c1").value !== $("c2").value;
   }
   ["Visso", "Ancona"].forEach((n, i) => {

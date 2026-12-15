@@ -742,6 +742,7 @@ dl{margin:10px 0 0}
 dt{font-size:15px;color:var(--ink2)}
 dd{margin:0 0 8px;font-size:21px;font-weight:700}
 .avviso{background:#FBEBCB;padding:10px 12px;border-radius:8px}
+div.avviso p:last-child{margin:0}
 footer{font-size:15px;color:var(--ink2);margin-top:22px}
 footer a{color:var(--teal)}
 [hidden]{display:none!important}
@@ -750,6 +751,12 @@ footer a{color:var(--teal)}
 .leaflet-bar a{width:42px!important;height:42px!important;line-height:42px!important;font-size:24px!important}
 .leaflet-rilievo-pane{mix-blend-mode:multiply;filter:brightness(1.22)}
 .citta{font:600 15px/1 "Segoe UI",system-ui,sans-serif;color:var(--ink);white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff,0 0 5px #fff}
+.citta.scuola{display:flex;align-items:center;gap:4px;font-weight:800;font-size:17px}
+@media(max-width:1300px){
+  .citta.scuola{flex-direction:column-reverse;gap:1px;font-size:16px;translate:calc(-50% + 12px) calc(-100% + 24px)}
+  .citta.macerata{translate:-35% 9px}
+  .scuola span{width:min-content;white-space:normal;text-align:center}
+}
 @media(max-width:900px){
   html,body{height:auto}
   body,main{display:block}
@@ -855,7 +862,11 @@ footer a{color:var(--teal)}
 <ul class="leg"><li><b>Pericolosità:</b> quanto può tremare il terreno. Si misura in <b>g</b>.</li>
 <li><b>Esposizione:</b> quante persone e cose ci sono. È il cerchio, più grande dove ci sono più abitanti.</li>
 <li><b>Vulnerabilità:</b> quanto facilmente si danneggiano gli edifici. <b>Qui non c'è:</b> servirebbero dati sui singoli edifici.</li></ul>
-<p class="avviso"><b>Che cos'è g?</b> È l'accelerazione di gravità, quella con cui cade un oggetto: 9,8 metri al secondo, ogni secondo. <b>0,24 g</b> vuol dire che il terreno può accelerare fino al 24% della gravità: un edificio sente una spinta di lato pari a circa un quarto del suo peso.</p>
+<div class="avviso"><p><b>Che cos'è g?</b> Quando l'auto parte di scatto, ti senti spinto contro il sedile. Più lo scatto è forte, più la spinta è forte. In un terremoto è il terreno che scatta, avanti e indietro, e spinge di lato tutto quello che ci sta sopra.</p>
+<p><b>g dice quanto è forte quella spinta rispetto al peso di chi la riceve.</b></p>
+<div class="riga"><label for="peso">Persona di <output id="opeso"></output></label><input type="range" id="peso" min="30" max="90" step="5" value="40"></div>
+<p id="spinta" aria-live="polite" style="margin:8px 0 0"></p></div>
+<details><summary>Perché si chiama g?</summary><p>g è l'iniziale di gravità. Se lasci cadere una palla, ogni secondo la sua velocità aumenta di circa 9,8 metri al secondo: questa accelerazione si chiama 1 g. Dire 0,24 g significa che il terreno accelera con circa un quarto di quel valore.</p></details>
 <h3>Colora i comuni</h3>
 <fieldset class="ipotesi" id="colora"><label><input type="radio" name="col" value="ag" checked>Pericolosità: quanto può tremare (g)</label>
 <label><input type="radio" name="col" value="mcs">Mercalli: gli effetti più forti già osservati</label></fieldset>
@@ -966,8 +977,16 @@ const Logica = (() => {
    ["Norcia", 42.793, 13.093], ["L'Aquila", 42.35, 13.4], ["Perugia", 43.111, 12.389]]
     .forEach(([n, a, b]) => L.marker([a, b], {
       interactive: false, keyboard: false,
-      icon: L.divIcon({ className: "citta", html: n, iconSize: null, iconAnchor: [-6, 7] })
+      icon: L.divIcon({ className: "citta" + (n === "Macerata" ? " macerata" : ""), html: n, iconSize: null, iconAnchor: [-6, 7] })
     }).addTo(mappa));
+  // La città della scuola
+  L.marker([43.3068, 13.7235], {
+    interactive: false, keyboard: false, zIndexOffset: 1000,
+    icon: L.divIcon({
+      className: "citta scuola", iconSize: null, iconAnchor: [12, 12],
+      html: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l3.2 6.9 7.5.9-5.5 5.2 1.4 7.4L12 18.2l-6.6 3.7 1.4-7.4L1.3 9.3l7.5-.9z" fill="#E3A445" stroke="#2E1C12" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Civitanova Marche</span>'
+    })
+  }).addTo(mappa);
   const marche = DATI.regioni.find(r => r.n === "Marche"), confini = L.geoJSON(marche.g).getBounds();
   const inquadra = () => mappa.fitBounds(confini, { padding: [10, 10], animate: false });
   inquadra();
@@ -978,7 +997,7 @@ const Logica = (() => {
   });
   const testo = e => `<b>Magnitudo ${num(e[4])}</b><br>${Logica.luogo(e[6])}<br>${quando(e[0])}<br>Profondità: ${e[3] == null ? "non nota" : num(e[3]) + " km"}${e[7] ? `<br>Intensità massima (Mercalli): ${e[7]}` : ""}`;
   const mcs = c => c.mcs ? `${c.mcs[1]} (${c.mcs[2]}, ${c.mcs[3]})` : "nessun dato";
-  const schedaComune = c => `<b>${c.n}</b> (${c.p})<br>Pericolosità: ${num(c.ag, 2)} g, cioè il ${num(c.ag * 100, 0)}% della gravità<br>Intensità massima osservata (Mercalli): ${mcs(c)}<br>Abitanti: ${num(c.pop, 0)}<br>Zona sismica ufficiale: ${c.z}`;
+  const schedaComune = c => `<b>${c.n}</b> (${c.p})<br>Pericolosità: ${num(c.ag, 2)} g, una spinta di lato pari al ${num(c.ag * 100, 0)}% del peso<br>Intensità massima osservata (Mercalli): ${mcs(c)}<br>Abitanti: ${num(c.pop, 0)}<br>Zona sismica ufficiale: ${c.z}`;
   const schedaFaglia = s => `<b>${s.nome}</b><br>${NOMI_F[Logica.tipoFaglia(s.rake)]}<br>Profondità: da ${num(s.prof[0])} a ${num(s.prof[1])} km<br>Magnitudo massima stimata: ${num(s.mag)}`;
 
   const RETI = { IV: "Rete sismica nazionale INGV", MN: "Rete MedNet", VM: "Rete VM", FI: "Rete FI", EL: "Rete EL", "7F": "Rete temporanea 7F" };
@@ -1224,11 +1243,19 @@ const Logica = (() => {
   $("colora").onchange = e => { colora = e.target.value; legenda(); aggiorna(); };
   legenda();
   const opzioni = DATI.comuni.map((c, i) => `<option value="${i}">${c.n}</option>`).join("");
+  // La spinta su una persona, nei due comuni scelti per il confronto
+  function spinta() {
+    const kg = +$("peso").value, scelti = [...new Set([$("c1").value, $("c2").value])].map(i => DATI.comuni[i]);
+    $("opeso").value = kg + " kg";
+    $("spinta").innerHTML = scelti.map(c => `<b>${c.n}, ${num(c.ag, 2)} g:</b> la spinta di lato è come la forza che serve per reggere uno zaino da circa <b>${num(kg * c.ag, 0)} kg</b>.`).join("<br>");
+  }
+  $("peso").oninput = spinta;
   function confronta() {
     [1, 2].forEach(k => {
       const c = DATI.comuni[$("c" + k).value];
       $("d" + k).innerHTML = `<dt>Pericolosità</dt><dd>${num(c.ag, 2)} g</dd><dt>Intensità massima osservata (Mercalli)</dt><dd>${c.mcs ? c.mcs[1] : "nessun dato"}</dd><dt>Quando</dt><dd>${c.mcs ? `${c.mcs[2]}, ${c.mcs[3]}` : "–"}</dd><dt>Abitanti</dt><dd>${num(c.pop, 0)}</dd><dt>Zona sismica ufficiale</dt><dd>${c.z}</dd><dt>Vulnerabilità</dt><dd>dato mancante</dd>`;
     });
+    spinta();
     $("stesso").hidden = $("c1").value !== $("c2").value;
   }
   ["Visso", "Ancona"].forEach((n, i) => {

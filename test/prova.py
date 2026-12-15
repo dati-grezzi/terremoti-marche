@@ -32,6 +32,10 @@ with sync_playwright() as p:
 
         # indagine 1 e filtri
         assert n() == atteso(1985, 2026, 4), n()
+        assert " ".join(pg.inner_text(".scuola").split()) == "Civitanova Marche"
+        q = pg.locator(".scuola").bounding_box(); z = pg.locator("#mappa").bounding_box()
+        assert q["x"] >= z["x"] and q["x"] + q["width"] <= z["x"] + z["width"], "nome della scuola tagliato"
+        assert L("getComputedStyle(document.querySelector('.scuola')).fontWeight") == "800"
         foto("1")
         pg.click("#accendi")
         pg.wait_for_timeout(300)
@@ -72,6 +76,11 @@ with sync_playwright() as p:
         L("scrollTo(0,0);document.querySelector('aside').scrollTo(0,400)")
         foto("3")
         assert "dato mancante" in pg.inner_text("#d1")
+        assert "Visso, 0,24 g" in pg.inner_text("#spinta") and "10 kg" in pg.inner_text("#spinta") and "7 kg" in pg.inner_text("#spinta")
+        L("document.querySelector('#spinta').scrollIntoView({block:'center'})")
+        foto("3a")
+        usa("peso", 80)
+        assert "20 kg" in pg.inner_text("#spinta")
         pg.check("[value=mcs]")
         pg.wait_for_timeout(400)
         assert "nessun dato" in pg.inner_text("#legag")

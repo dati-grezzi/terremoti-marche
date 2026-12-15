@@ -94,7 +94,11 @@
 <ul class="leg"><li><b>Pericolosità:</b> quanto può tremare il terreno. Si misura in <b>g</b>.</li>
 <li><b>Esposizione:</b> quante persone e cose ci sono. È il cerchio, più grande dove ci sono più abitanti.</li>
 <li><b>Vulnerabilità:</b> quanto facilmente si danneggiano gli edifici. <b>Qui non c'è:</b> servirebbero dati sui singoli edifici.</li></ul>
-<p class="avviso"><b>Che cos'è g?</b> È l'accelerazione di gravità, quella con cui cade un oggetto: 9,8 metri al secondo, ogni secondo. <b>0,24 g</b> vuol dire che il terreno può accelerare fino al 24% della gravità: un edificio sente una spinta di lato pari a circa un quarto del suo peso.</p>
+<div class="avviso"><p><b>Che cos'è g?</b> Quando l'auto parte di scatto, ti senti spinto contro il sedile. Più lo scatto è forte, più la spinta è forte. In un terremoto è il terreno che scatta, avanti e indietro, e spinge di lato tutto quello che ci sta sopra.</p>
+<p><b>g dice quanto è forte quella spinta rispetto al peso di chi la riceve.</b></p>
+<div class="riga"><label for="peso">Persona di <output id="opeso"></output></label><input type="range" id="peso" min="30" max="90" step="5" value="40"></div>
+<p id="spinta" aria-live="polite" style="margin:8px 0 0"></p></div>
+<details><summary>Perché si chiama g?</summary><p>g è l'iniziale di gravità. Se lasci cadere una palla, ogni secondo la sua velocità aumenta di circa 9,8 metri al secondo: questa accelerazione si chiama 1 g. Dire 0,24 g significa che il terreno accelera con circa un quarto di quel valore.</p></details>
 <h3>Colora i comuni</h3>
 <fieldset class="ipotesi" id="colora"><label><input type="radio" name="col" value="ag" checked>Pericolosità: quanto può tremare (g)</label>
 <label><input type="radio" name="col" value="mcs">Mercalli: gli effetti più forti già osservati</label></fieldset>
