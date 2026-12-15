@@ -76,7 +76,7 @@ with sync_playwright() as p:
         L("scrollTo(0,0);document.querySelector('aside').scrollTo(0,400)")
         foto("3")
         assert "dato mancante" in pg.inner_text("#d1")
-        assert "Visso, 0,24 g" in pg.inner_text("#spinta") and "10 kg" in pg.inner_text("#spinta") and "7 kg" in pg.inner_text("#spinta")
+        assert "Visso, 0,24 g" in pg.inner_text("#spinta") and "Civitanova Marche, 0,18 g" in pg.inner_text("#spinta") and "42.005" in pg.inner_text("#d2") and "10 kg" in pg.inner_text("#spinta") and "7 kg" in pg.inner_text("#spinta")
         L("document.querySelector('#spinta').scrollIntoView({block:'center'})")
         foto("3a")
         usa("peso", 80)

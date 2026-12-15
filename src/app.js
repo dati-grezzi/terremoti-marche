@@ -45,8 +45,8 @@
       interactive: false, keyboard: false,
       icon: L.divIcon({ className: "citta" + (n === "Macerata" ? " macerata" : ""), html: n, iconSize: null, iconAnchor: [-6, 7] })
     }).addTo(mappa));
-  // La città della scuola
-  L.marker([43.3068, 13.7235], {
+  // La scuola
+  L.marker([43.30096, 13.71463], {
     interactive: false, keyboard: false, zIndexOffset: 1000,
     icon: L.divIcon({
       className: "citta scuola", iconSize: null, iconAnchor: [12, 12],
@@ -324,7 +324,7 @@
     spinta();
     $("stesso").hidden = $("c1").value !== $("c2").value;
   }
-  ["Visso", "Ancona"].forEach((n, i) => {
+  ["Visso", "Civitanova Marche"].forEach((n, i) => {
     const s = $("c" + (i + 1));
     s.innerHTML = opzioni; s.value = DATI.comuni.findIndex(c => c.n === n); s.onchange = confronta;
   });
