@@ -1,4 +1,4 @@
-"""Unisce i file di src/ in un solo index.html. Uso: python strumenti/costruisci.py"""
+"""Unisce i file di src/ in un solo mappa.html. Uso: python strumenti/costruisci.py"""
 import base64, pathlib, re
 
 R = pathlib.Path(__file__).resolve().parent.parent
@@ -13,5 +13,5 @@ pezzi = {
 for n, v in pezzi.items():
     assert not (n.endswith(".js") and "</script" in v.lower()), n
 html = re.sub(r"\{\{([\w.]+)\}\}", lambda m: pezzi[m[1]], t("pagina.html"))
-(R / "index.html").write_text(html, encoding="utf-8")
+(R / "mappa.html").write_text(html, encoding="utf-8")
 print(len(html) // 1024, "KB")

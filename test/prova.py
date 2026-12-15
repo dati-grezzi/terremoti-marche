@@ -3,7 +3,7 @@ import json, pathlib, sys
 from playwright.sync_api import sync_playwright
 
 R = pathlib.Path(__file__).resolve().parent.parent
-URL = sys.argv[1] if len(sys.argv) > 1 else (R / "index.html").as_uri()
+URL = sys.argv[1] if len(sys.argv) > 1 else (R / "mappa.html").as_uri()
 IMG = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else None
 ev = json.loads((R / "src/dati.js").read_text(encoding="utf-8")[11:-2])["eventi"]
 atteso = lambda da, a, m: sum(da <= int(e[0][:4]) <= a and e[4] >= m for e in ev)
