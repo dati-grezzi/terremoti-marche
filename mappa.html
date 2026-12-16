@@ -743,6 +743,8 @@ dt{font-size:15px;color:var(--ink2)}
 dd{margin:0 0 8px;font-size:21px;font-weight:700}
 .avviso{background:#FBEBCB;padding:10px 12px;border-radius:8px}
 div.avviso p:last-child{margin:0}
+#pendenze{margin:8px 0}
+#pendenze svg{width:100%;height:auto;display:block;margin-bottom:6px}
 footer{font-size:15px;color:var(--ink2);margin-top:22px}
 footer a{color:var(--teal)}
 [hidden]{display:none!important}
@@ -862,11 +864,12 @@ footer a{color:var(--teal)}
 <ul class="leg"><li><b>Pericolosità:</b> quanto può tremare il terreno. Si misura in <b>g</b>.</li>
 <li><b>Esposizione:</b> quante persone e cose ci sono. È il cerchio, più grande dove ci sono più abitanti.</li>
 <li><b>Vulnerabilità:</b> quanto facilmente si danneggiano gli edifici. <b>Qui non c'è:</b> servirebbero dati sui singoli edifici.</li></ul>
-<div class="avviso"><p><b>Che cos'è g?</b> Quando l'auto parte di scatto, ti senti spinto contro il sedile. Più lo scatto è forte, più la spinta è forte. In un terremoto è il terreno che scatta, avanti e indietro, e spinge di lato tutto quello che ci sta sopra.</p>
-<p><b>g dice quanto è forte quella spinta rispetto al peso di chi la riceve.</b></p>
-<div class="riga"><label for="peso">Persona di <output id="opeso"></output></label><input type="range" id="peso" min="30" max="90" step="5" value="40"></div>
-<p id="spinta" aria-live="polite" style="margin:8px 0 0"></p></div>
-<details><summary>Perché si chiama g?</summary><p>g è l'iniziale di gravità. Se lasci cadere una palla, ogni secondo la sua velocità aumenta di circa 9,8 metri al secondo: questa accelerazione si chiama 1 g. Dire 0,24 g significa che il terreno accelera con circa un quarto di quel valore.</p></details>
+<div class="avviso"><p><b>Che cos'è g?</b> Sei in piedi in classe. All'improvviso è come se il pavimento diventasse una strada in salita, poi subito una in discesa, avanti e indietro, molte volte in pochi secondi.</p>
+<p><b>Il numero g dice quanto è ripida quella strada.</b></p>
+<div id="pendenze" class="due" aria-live="polite"></div>
+<p>Più è ripida, più è difficile restare in piedi.</p>
+<p class="nota">È un paragone: nella realtà il pavimento non si inclina, si muove di scatto di lato. Ma ti sbilancia allo stesso modo.</p></div>
+<details><summary>Perché si chiama g?</summary><p>g è l'iniziale di gravità, la forza che ti tiene a terra. 1 g vuol dire una spinta di lato forte quanto il tuo peso: come una strada con pendenza del 100%, cioè inclinata di 45 gradi.</p></details>
 <h3>Colora i comuni</h3>
 <fieldset class="ipotesi" id="colora"><label><input type="radio" name="col" value="ag" checked>Pericolosità: quanto può tremare (g)</label>
 <label><input type="radio" name="col" value="mcs">Mercalli: gli effetti più forti già osservati</label></fieldset>
@@ -997,7 +1000,8 @@ const Logica = (() => {
   });
   const testo = e => `<b>Magnitudo ${num(e[4])}</b><br>${Logica.luogo(e[6])}<br>${quando(e[0])}<br>Profondità: ${e[3] == null ? "non nota" : num(e[3]) + " km"}${e[7] ? `<br>Intensità massima (Mercalli): ${e[7]}` : ""}`;
   const mcs = c => c.mcs ? `${c.mcs[1]} (${c.mcs[2]}, ${c.mcs[3]})` : "nessun dato";
-  const schedaComune = c => `<b>${c.n}</b> (${c.p})<br>Pericolosità: ${num(c.ag, 2)} g, una spinta di lato pari al ${num(c.ag * 100, 0)}% del peso<br>Intensità massima osservata (Mercalli): ${mcs(c)}<br>Abitanti: ${num(c.pop, 0)}<br>Zona sismica ufficiale: ${c.z}`;
+  const pendenza = c => Math.round(+num(c.ag, 2).replace(",", ".") * 100);
+  const schedaComune = c => `<b>${c.n}</b> (${c.p})<br>Pericolosità: ${num(c.ag, 2)} g, come una strada con pendenza del ${pendenza(c)}%<br>Intensità massima osservata (Mercalli): ${mcs(c)}<br>Abitanti: ${num(c.pop, 0)}<br>Zona sismica ufficiale: ${c.z}`;
   const schedaFaglia = s => `<b>${s.nome}</b><br>${NOMI_F[Logica.tipoFaglia(s.rake)]}<br>Profondità: da ${num(s.prof[0])} a ${num(s.prof[1])} km<br>Magnitudo massima stimata: ${num(s.mag)}`;
 
   const RETI = { IV: "Rete sismica nazionale INGV", MN: "Rete MedNet", VM: "Rete VM", FI: "Rete FI", EL: "Rete EL", "7F": "Rete temporanea 7F" };
@@ -1243,19 +1247,22 @@ const Logica = (() => {
   $("colora").onchange = e => { colora = e.target.value; legenda(); aggiorna(); };
   legenda();
   const opzioni = DATI.comuni.map((c, i) => `<option value="${i}">${c.n}</option>`).join("");
-  // La spinta su una persona, nei due comuni scelti per il confronto
-  function spinta() {
-    const kg = +$("peso").value, scelti = [...new Set([$("c1").value, $("c2").value])].map(i => DATI.comuni[i]);
-    $("opeso").value = kg + " kg";
-    $("spinta").innerHTML = scelti.map(c => `<b>${c.n}, ${num(c.ag, 2)} g:</b> la spinta di lato è come la forza che serve per reggere uno zaino da circa <b>${num(kg * c.ag, 0)} kg</b>.`).join("<br>");
+  // Una spinta orizzontale di 0,24 g sbilancia quanto una pendenza del 24%: disegno in scala
+  function pendenze() {
+    $("pendenze").innerHTML = [...new Set([$("c1").value, $("c2").value])].map(i => {
+      const c = DATI.comuni[i], p = pendenza(c), y = x => 138 - x * p / 100;
+      return `<div><svg viewBox="0 0 200 142" role="img" aria-label="Persona in piedi su una strada con pendenza del ${p}%">
+        <path d="M0 138H200V${y(200)}Z" fill="#E3A445"/><path d="M0 138L200 ${y(200)}" stroke="#2E1C12" stroke-width="4"/>
+        <g fill="#12324A" transform="translate(110 ${y(110)})"><circle cy="-64" r="8"/><path d="M-9 -54H9V-28H5V2H-5V-28H-9Z"/></g></svg>
+        <b>${c.n}</b><br>${num(c.ag, 2)} g = pendenza del <b>${p}%</b></div>`;
+    }).join("");
   }
-  $("peso").oninput = spinta;
   function confronta() {
     [1, 2].forEach(k => {
       const c = DATI.comuni[$("c" + k).value];
       $("d" + k).innerHTML = `<dt>Pericolosità</dt><dd>${num(c.ag, 2)} g</dd><dt>Intensità massima osservata (Mercalli)</dt><dd>${c.mcs ? c.mcs[1] : "nessun dato"}</dd><dt>Quando</dt><dd>${c.mcs ? `${c.mcs[2]}, ${c.mcs[3]}` : "–"}</dd><dt>Abitanti</dt><dd>${num(c.pop, 0)}</dd><dt>Zona sismica ufficiale</dt><dd>${c.z}</dd><dt>Vulnerabilità</dt><dd>dato mancante</dd>`;
     });
-    spinta();
+    pendenze();
     $("stesso").hidden = $("c1").value !== $("c2").value;
   }
   ["Visso", "Civitanova Marche"].forEach((n, i) => {

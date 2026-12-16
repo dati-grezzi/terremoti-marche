@@ -77,6 +77,8 @@ dt{font-size:15px;color:var(--ink2)}
 dd{margin:0 0 8px;font-size:21px;font-weight:700}
 .avviso{background:#FBEBCB;padding:10px 12px;border-radius:8px}
 div.avviso p:last-child{margin:0}
+#pendenze{margin:8px 0}
+#pendenze svg{width:100%;height:auto;display:block;margin-bottom:6px}
 footer{font-size:15px;color:var(--ink2);margin-top:22px}
 footer a{color:var(--teal)}
 [hidden]{display:none!important}

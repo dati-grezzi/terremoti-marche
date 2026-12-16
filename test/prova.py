@@ -76,18 +76,22 @@ with sync_playwright() as p:
         L("scrollTo(0,0);document.querySelector('aside').scrollTo(0,400)")
         foto("3")
         assert "dato mancante" in pg.inner_text("#d1")
-        assert "Visso, 0,24 g" in pg.inner_text("#spinta") and "Civitanova Marche, 0,18 g" in pg.inner_text("#spinta") and "42.005" in pg.inner_text("#d2") and "10 kg" in pg.inner_text("#spinta") and "7 kg" in pg.inner_text("#spinta")
-        L("document.querySelector('#spinta').scrollIntoView({block:'center'})")
+        pend = pg.inner_text("#pendenze")
+        assert all(x in pend for x in ("Visso", "0,24 g = pendenza del 24%", "Civitanova Marche", "0,18 g = pendenza del 18%")), pend
+        assert "42.005" in pg.inner_text("#d2") and pg.locator("#peso").count() == 0
+        L("document.querySelector('#pendenze').scrollIntoView({block:'center'})")
         foto("3a")
-        usa("peso", 80)
-        assert "20 kg" in pg.inner_text("#spinta")
+        # ogni comune: la percentuale corrisponde sempre al valore g scritto accanto
+        assert L("""[...document.querySelectorAll('#c1 option')].every(o=>{const s=document.getElementById('c1');s.value=o.value;s.onchange();
+            const m=document.querySelector('#pendenze div').innerText.match(/0,(\\d\\d) g = pendenza del (\\d+)%/);return m&&+m[1]===+m[2]})""")
+        L("()=>{const s=document.getElementById('c1');s.value=[...s.options].find(o=>o.text==='Visso').value;s.onchange()}")
         pg.check("[value=mcs]")
         pg.wait_for_timeout(400)
         assert "nessun dato" in pg.inner_text("#legag")
         L("scrollTo(0,0)")
         foto("3b")
         pg.select_option("#c1", pg.input_value("#c2"))
-        assert pg.is_visible("#stesso")
+        assert pg.is_visible("#stesso") and pg.locator("#pendenze svg").count() == 1
         assert L("document.documentElement.scrollWidth<=innerWidth"), "scorrimento orizzontale"
 
         # magnitudo e spostamento
